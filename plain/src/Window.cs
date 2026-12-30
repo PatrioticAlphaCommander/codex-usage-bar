@@ -8,7 +8,7 @@ using System.Windows.Forms;
 
 namespace CodexUsageBar {
 static class Program {
-    internal const string Version="1.0.0";
+    internal const string Version="1.1.0";
     internal static readonly string Root=AppDomain.CurrentDomain.BaseDirectory;
     internal static readonly string Home=Environment.GetEnvironmentVariable("CODEX_HOME")??
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),".codex");
@@ -41,34 +41,31 @@ static class Program {
 static class Placement {
     [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr h,out Native.Rect rect);
     [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr h,ref Point point);
-    [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern IntPtr FindWindow(string cls,string title);
     internal static Rectangle Client(IntPtr owner) {
         Native.Rect r; Point origin=Point.Empty;
         if (!GetClientRect(owner,out r) || !ClientToScreen(owner,ref origin)) return Rectangle.Empty;
         return new Rectangle(origin.X,origin.Y,r.Right-r.Left,r.Bottom-r.Top);
     }
-    internal static Rectangle Original(IntPtr owner) {
-        IntPtr h=FindWindow(null,"Codex HUD Live");
-        Native.Rect rect;
-        if (h==IntPtr.Zero || !Native.IsWindowVisible(h) || Native.GetWindow(h,4)!=owner ||
-            !Native.GetWindowRect(h,out rect)) return Rectangle.Empty;
-        return Rectangle.FromLTRB(rect.Left,rect.Top,rect.Right,rect.Bottom);
-    }
-    internal static Rectangle[] Obstacles(Rectangle client,float scale,HudLiveGeometrySnapshot snapshot,Rectangle old) {
-        Rectangle view; Rectangle[] obstacles; string reason;
-        if (!HudLiveGeometry.TryMap(snapshot,client,scale,out view,out obstacles,out reason)) {
-            // Without the bridge leave room for title bar, controls and composer.
-            int bottom=PanelLayout.Round(154*scale);
-            obstacles=new[] { new Rectangle(client.X,client.Y,client.Width,PanelLayout.Round(88*scale)),
-                new Rectangle(client.X,client.Bottom-bottom,client.Width,bottom) };
-        }
-        var list=new List<Rectangle>(obstacles);
-        if (!old.IsEmpty) {
-            int gap=PanelLayout.Round(8*scale);
-            list.Add(Rectangle.Inflate(old,gap,gap));
+    internal static Rectangle[] Obstacles(Rectangle client,float scale,IntPtr owner,IntPtr self) {
+        int bottom=PanelLayout.Round(Math.Min(154*scale,client.Height*.3));
+        int gap=PanelLayout.Round(8*scale);
+        var list=new List<Rectangle> {
+            new Rectangle(client.X,client.Y,client.Width,PanelLayout.Round(88*scale)),
+            new Rectangle(client.X,client.Bottom-bottom,client.Width,bottom) };
+        // Only consider external windows owned by this client. No client state files.
+        for(IntPtr h=Native.GetWindow(owner,3); h!=IntPtr.Zero; h=Native.GetWindow(h,3)) {
+            Native.Rect r; uint pid;
+            if(h==self || Native.GetWindow(h,4)!=owner || !Native.IsWindowVisible(h) ||
+                !Native.GetWindowRect(h,out r))continue;
+            Native.GetWindowThreadProcessId(h,out pid);
+            if(pid==SelfPid)continue;
+            var rect=Rectangle.FromLTRB(r.Left,r.Top,r.Right,r.Bottom);
+            if(rect.Width>=32 && rect.Height>=24 && rect.IntersectsWith(client))
+                list.Add(Rectangle.Inflate(rect,gap,gap));
         }
         return list.ToArray();
     }
+    static readonly int SelfPid=System.Diagnostics.Process.GetCurrentProcess().Id;
     internal static Rectangle Find(Rectangle host,Size size,Rectangle[] protect,int margin,HudPosition saved) {
         if (saved!=null) {
             var chosen=saved.Map(host,size,margin);
@@ -127,7 +124,7 @@ sealed class PlainWindow: Form {
         menu.Items.Add("退出简版",null,delegate{ BeginInvoke((Action)Close); });
         menu.Opening+=delegate {
             toggle.Text=details?"收起明细":"展开明细";
-            compact.Text=one?(feed.Current.FromHud?"显示今日用量":"恢复标准尺寸"):"仅显示额度";
+            compact.Text=one?"显示今日用量":"仅显示额度";
             help.Hide(this);
         };
         menu.Opened+=delegate {
@@ -178,10 +175,8 @@ sealed class PlainWindow: Form {
         float s=Native.Scale(owner); if (s<0.5f || s>8) s=1;
         margin=PanelLayout.Round(14*s);
         var now=DateTimeOffset.UtcNow;
-        feed.Poll(pid,owner,now);
-        var dir=feed.Hud.Session;
-        var geometry=dir==null?null:HudLiveGeometry.Read(dir,(int)pid,now);
-        protect=Placement.Obstacles(client,s,geometry,Placement.Original(owner));
+        feed.Poll(now);
+        protect=Placement.Obstacles(client,s,owner,Handle);
         Mode desired=details?Mode.Details:one?Mode.Line:Mode.Summary;
         var page=new PanelLayout(feed.Current,desired,s);
         Rectangle rect=Placement.Find(host,page.Size,protect,margin,manual);

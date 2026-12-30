@@ -15,13 +15,13 @@ static class Checks {
         return new Metric {Value=value,Meta=meta,Status="live",Time=DateTimeOffset.UtcNow.ToString("o")};
     }
     static Reading Sample() {
-        return new Reading {FromHud=true,Pending=false,Week=Item("64","9月18日 20:30"),
+        return new Reading {Pending=false,LocalNote="",SpeedNote="",Week=Item("64","9月18日 20:30"),
             Price=Item("≈$8.72","示例模型 · 标准"),Today=Item("12.480M",""),
             Cache=Item("10.336M","命中率 85.00%"),Input=Item("12.160M","普通 1.824M"),
             Output=Item("320.000K","推理 80.000K"),InRate=Item("1.6K","对话 16 轮"),OutRate=Item("42","本轮 5 步")};
     }
     static Reading Standalone() {
-        return new Reading {Pending=false, Week=Item("64","9月18日 20:30"),Five=Item("82","9月13日 22:00")};
+        var data=Sample(); data.Five=Item("82","9月13日 22:00");return data;
     }
     static int Draw(Reading data,Mode mode,float scale,string path) {
         var page=new PanelLayout(data,mode,scale);
@@ -47,33 +47,17 @@ static class Checks {
                     g.DrawImageUnscaled(bitmap,x,y);
                 }
             };
-            tile(Standalone(),Mode.Summary,24,57,"独立运行");
-            tile(Standalone(),Mode.Line,24,212,"单行周额度");
-            tile(s,Mode.Details,396,57,"接入兼容 HUD 后展开");
+            tile(s,Mode.Summary,24,57,"默认显示");
+            tile(Standalone(),Mode.Line,24,240,"单行周额度");
+            tile(s,Mode.Details,396,57,"单击展开");
             board.Save(Path.Combine(Program.Root,"preview.png"),ImageFormat.Png);
         }
     }
-    static void SnapshotTests() {
-        var now=DateTimeOffset.Now;
-        var owner=new IntPtr(60);
-        var sample=Sample();
-        Func<bool,int,int,string,object> make=(demo,pid,age,date)=>new {
-            kind="codex-hud-live-status-v1",demo=demo,
-            stage=new{phase="running"},target=new{pid=pid,ownerHwnd=60},
-            view=new{kind="codex-hud-usage-v3",demo=demo,date=date,timeZone=TimeZoneInfo.Local.Id,
-                generatedAtUtc=now.AddSeconds(-age).ToString("o"),
-                nodes=new{week=new{value=sample.Week.Value,status="live",meta="重置 "+sample.Week.Meta,sourceUpdatedUtc=now.ToString("o")},
-                    today=new{value=sample.Today.Value,status="live"}}}};
-        string today=now.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture);
-        Func<object,Reading> parse=obj=>Reading.Decode(Json.Parse(Json.Encode(obj)),now,10,owner);
-        var valid=parse(make(false,10,1,today));
-        Need(valid.FromHud && valid.Week.Value==sample.Week.Value && valid.Today.Value==sample.Today.Value,"valid source");
-        Need(parse(make(true,10,1,today))==null,"fixture leaked into live data");
-        Need(parse(make(false,11,1,today))==null,"wrong client");
-        Need(parse(make(false,10,7,today))==null,"old file");
-        Need(!parse(make(false,10,1,"2000-01-01")).Today.Has,"yesterday's totals");
-    }
     [STAThread] static int Main(string[] args) {
+        try {return Run(args);}
+        catch(Exception e) { Console.Error.WriteLine(e.GetType().Name+" "+e.Message);return 1; }
+    }
+    static int Run(string[] args) {
         Program.Init();
         if (args.Length==1 && args[0]=="--official") {
             using(var rpc=new Rpc()) {
@@ -84,17 +68,17 @@ static class Checks {
             }
             return 0;
         }
-        SnapshotTests();
+        UsageTests.Run();
         var s=Sample(); var wide=Sample();
         wide.Week=Item("100","12月31日 23:59");
         wide.Today=Item("999.999M",""); wide.Price=Item("≈$1,234.50","");
         wide.Input=Item("999.999M","普通 999.999M");wide.Output=Item("999.999M","推理 999.999M");
         wide.Cache=Item("999.999M","命中率 100.00%");
         wide.InRate=Item("999.9K","对话 ≥321 轮"); wide.OutRate=Item("999.9K","本轮 ≥120 步");
-        var old=Sample(); old.Week.Status="failed"; old.Today.Status="stale"; old.Price.Status="partial";
+        var old=Sample(); old.Week.Status="failed"; old.Today.Status="stale"; old.LocalNote="部分日志未计入";old.Previous=true;
         var zero=Sample();zero.Week.Value="0";
-        var missing=new Reading { FromHud=true,Pending=false };
-        var single=Standalone(); single.Five=new Metric();
+        var missing=new Reading { Pending=false };
+        var single=Standalone(); single.Five=new Metric();single.Previous=true;
         var dual=Standalone(); dual.Five=Item("99.9","12月31日 23:59");
         int clipped=0;
         foreach (float scale in new[]{1f,1.25f,1.5f,1.75f,2f}) {
@@ -112,7 +96,7 @@ static class Checks {
         }
         var host=new Rectangle(0,0,1920,1080);
         var original=new Rectangle(1506,706,400,360);
-        var obs=Placement.Obstacles(host,1,null,original);
+        var obs=new[]{original};
         foreach(Mode mode in Enum.GetValues(typeof(Mode))) {
             var page=new PanelLayout(s,mode,1);
             Rectangle p=Placement.Find(host,page.Size,obs,14,new HudPosition{X=1,Y=1});

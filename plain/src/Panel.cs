@@ -55,11 +55,6 @@ sealed class PanelLayout {
         return m.Meta.Substring(start.Length).Trim();
     }
     static string Rate(Metric m) {return m.Has && !m.Old?m.Value+"/s":"—";}
-    static string Warning(string title,params Metric[] items) {
-        if (Array.Exists(items,m=>m.Old)) return title+"未更新";
-        if (Array.Exists(items,m=>m.Status=="partial")) return title+"仅计部分";
-        return "";
-    }
     void Pair(int y,string a,string b,string c,string d) {
         Add(11,y,29,20,a,12,false,true,false);
         Add(40,y,65,20,b,13,true,false,false);
@@ -70,44 +65,42 @@ sealed class PanelLayout {
         Mode=selected; Scale=scale;
         bool one=selected==Mode.Line;
         bool details=selected==Mode.Details;
-        int height=one?28:data.FromHud?(details?178:52):data.Five.Has?54:32;
-        string quality=Warning("用量",data.Today,data.Input,data.Output,data.Cache);
-        string cost=Warning("费用",data.Price);
-        string warning=(quality+"    "+cost).Trim();
-        bool flag=!one && data.FromHud && warning.Length>0;
-        if (flag) height+=19;
-        if (details && !data.FromHud) height+=24;
+        int offset=data.Five.Has?22:0;
+        bool note=data.LocalNote.Length>0;
+        int height=one?28:(details?178:74)+offset+(note?19:0);
         Size=new Size(P(one?184:224),P(height));
         Limit(one?"周余":"周剩余",data.Week,data,one?2:4);
-        if (!one && data.FromHud) {
-            Add(11,28,36,20,"今日",13,false,true,false);
-            Add(44,28,63,20,data.Today.Value,14,true,false,true);
-            Add(119,28,27,20,"API",12,false,true,false);
-            Add(144,28,69,20,data.Price.Value,14,true,false,true);
-            if (flag) Add(11,height-23,202,19,warning,12,false,true,false);
-            if (details) {
-                Pair(53,"输入",data.Input.Value,"输出",data.Output.Value);
-                Pair(73,"普通",Detail(data.Input,"普通 "),"推理",Detail(data.Output,"推理 "));
-                Pair(93,"缓存",data.Cache.Value,"命中",Detail(data.Cache,"命中率 "));
-                Pair(113,"入速",Rate(data.InRate),"出速",Rate(data.OutRate));
-                Add(11,133,99,20,data.InRate.Meta,12,false,true,false);
-                Add(111,133,102,20,data.OutRate.Meta,12,true,true,false);
-                Add(11,153,35,20,"模型",12,false,true,false);
-                Add(46,153,167,20,data.Price.Meta,13,true,false,false);
+        if(!one) {
+            if(data.Five.Has)Limit("5 小时",data.Five,data,26);
+            int y=28+offset;
+            Add(11,y,31,20,"今日",13,false,true,false);
+            Add(43,y,64,20,data.Today.Value,14,true,false,true);
+            Add(119,y,25,20,"API",12,false,true,false);
+            Add(144,y,69,20,data.Price.Value,14,true,false,true);
+            int row=y+21;
+            if(data.SpeedNote.Length>0) {
+                Add(11,row,99,20,"输入 / 输出均速",12,false,true,false);
+                Add(112,row,101,20,data.SpeedNote,12,true,true,false);
+            } else {
+                Add(11,row,41,20,data.Previous?"上轮入":"入速",12,false,true,false);
+                Add(52,row,55,20,Rate(data.InRate),13,true,false,false);
+                Add(119,row,41,20,data.Previous?"上轮出":"出速",12,false,true,false);
+                Add(160,row,53,20,Rate(data.OutRate),13,true,false,false);
             }
-        } else if (!one) {
-            if (data.Five.Has) Limit("5 小时",data.Five,data,26);
-            if (details) {
-                DateTimeOffset t;
-                bool known=DateTimeOffset.TryParse(data.Week.Time,out t);
-                Add(11,height-27,202,22,known?"官方额度    "+t.ToLocalTime().ToString("HH:mm:ss")+" 更新":"官方额度    等待更新",12,false,true,false);
+            if(details) {
+                Pair(73+offset,"输入",data.Input.Value,"输出",data.Output.Value);
+                Pair(93+offset,"普通",Detail(data.Input,"普通 "),"推理",Detail(data.Output,"推理 "));
+                Pair(113+offset,"缓存",data.Cache.Value,"命中",Detail(data.Cache,"命中率 "));
+                Add(11,133+offset,99,20,data.InRate.Meta,12,false,true,false);
+                Add(111,133+offset,102,20,data.OutRate.Meta,12,true,true,false);
+                Add(11,153+offset,35,20,"模型",12,false,true,false);
+                Add(46,153+offset,167,20,data.Price.Meta,13,true,false,false);
             }
+            if(note)Add(11,height-23,202,19,data.LocalNote,12,false,true,false);
         }
         string first=data.Week.Has?"周额度剩余 "+data.Week.Value+"%　"+(data.Week.Old?"上次结果　":"")+"重置 "+data.Week.Meta:Reset(data.Week,data);
-        Help=first+(data.FromHud?
-            "\n今日 "+data.Today.Text+" Token　API 等效费用 "+data.Price.Text+
-            "\n本机统计，金额为美元估算。均速单位为 Token/秒。":
-            (data.Five.Has?"\n5 小时剩余 "+data.Five.Value+"%　"+(data.Five.Old?"上次结果　":"")+"重置 "+data.Five.Meta:"")+"\n直接读取官方额度")+
+        Help=first+(data.Five.Has?"\n5 小时剩余 "+data.Five.Value+"%　"+(data.Five.Old?"上次结果　":"")+"重置 "+data.Five.Meta:"")+
+            (data.Hint==""?"":"\n"+data.Hint)+(note?"\n"+data.LocalNote:"")+
             "\n单击"+(details?"收起":"展开")+"，按住拖动，右键切换显示或退出";
         Key=String.Join("\n",Cells.ConvertAll(c=>c.Text).ToArray())+"|"+Size.ToString()+"|"+selected+"|"+Help;
     }
