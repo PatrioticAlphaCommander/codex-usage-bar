@@ -2,7 +2,9 @@
 
 Windows Codex 桌面版的独立额度悬浮条，左边缘对齐顶部帮助菜单右侧，随窗口移动和缩放。版本：**1.0.10**。
 
-[下载 Windows x64 便携包](https://github.com/Leeroysunfury/codex-usage-bar/releases/download/v1.0.10/codex-usage-bar-1.0.10-windows-x64.zip) · [版本说明](https://github.com/Leeroysunfury/codex-usage-bar/releases/tag/v1.0.10)
+[下载 Windows x64 便携包](https://github.com/PatrioticAlphaCommander/codex-usage-bar/releases/download/v1.0.10/codex-usage-bar-1.0.10-windows-x64.zip) · [版本说明](https://github.com/PatrioticAlphaCommander/codex-usage-bar/releases/tag/v1.0.10)
+
+想少占一点屏幕空间，可以用 [额度简版](plain/README.md)。它能独立显示账号额度，右键可收成 184 × 28 的单行周额度。[下载简版 Windows x64 便携包](https://github.com/PatrioticAlphaCommander/codex-usage-bar/releases/download/plain-v1.0.0/codex-usage-bar-plain-1.0.0-windows-x64.zip)
 
 ![额度条演示，全部为虚构数据](docs/assets/preview.png)
 
@@ -57,7 +59,7 @@ Token 与缓存指标每秒读取本机日志，额度每 45 秒查询。用量�
 
 ## 源码与检查
 
-全部 C# 源码位于 [`src/UsageBar.cs`](src/UsageBar.cs)，通过 Windows 自带编译器构建，不需额外 SDK。
+顶部额度条的源码位于 [`src/`](src/)，通过 Windows 自带编译器构建，不需额外 SDK。简版使用独立的 [构建脚本](plain/build.ps1)。
 
 ```powershell
 .\scripts\build.ps1
