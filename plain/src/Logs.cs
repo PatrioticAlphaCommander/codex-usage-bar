@@ -125,7 +125,7 @@ sealed class LogFile {
     internal readonly Func<object,string,Counts> Parent;
     internal Counts Counter=new Counts();
     object history;
-    bool baselineUnknown;
+    bool baselineUnknown,hasPriorDay;
     internal LogFile(string path,DateTimeOffset cutoff,Func<object,string,Counts> parent) {
         Path=path;Cutoff=cutoff;Parent=parent;
     }
@@ -175,6 +175,13 @@ sealed class LogFile {
         }
         string type=Text(p,"type");
         if(kind=="event_msg" && type=="task_started" && at>=Created && turn!="" && Turns.Add(turn) && at>=Started) {
+            // Only the latest turn needs its pre-midnight responses for rates.
+            // Keep today's rows for billing, even when timestamps arrive out of order.
+            if(hasPriorDay) {
+                Rows.RemoveAll(r=>r.At<Cutoff);
+                if(Rows.Capacity>4096 && Rows.Count<Rows.Capacity/4)Rows.TrimExcess();
+                hasPriorDay=false;
+            }
             Started=Last=at;Turn=turn;Ended=default(DateTimeOffset);DurationMs=0;Closed=false;HasResponse=false;
             Model=Setting(Models,turn); Tier=Setting(Tiers,turn);return;
         }
@@ -185,7 +192,7 @@ sealed class LogFile {
         string id,thread=Thread,modelName="",tierName="",provider="";
         Counts tokens;
         if(kind=="token_usage_record") {
-            if(!Modern){Modern=true;Rows.Clear();}
+            if(!Modern){Modern=true;Rows.Clear();hasPriorDay=false;}
             id=Text(p,"response_id");
             if(id=="")throw new InvalidDataException();
             id="r/"+id;thread=First(Text(p,"thread_id"),Thread);
@@ -211,6 +218,7 @@ sealed class LogFile {
         } else return;
         if(at>=Started && turn==Turn && thread==Thread){Last=at;HasResponse=true;}
         if(at<Cutoff && (at<Started || turn!=Turn || Started==default(DateTimeOffset)))return;
+        if(at<Cutoff)hasPriorDay=true;
         string m=First(modelName,Setting(Models,turn)),t=First(tierName,Setting(Tiers,turn));
         if(turn==Turn && thread==Thread) {m=Model=First(m,Model);t=Tier=First(t,Tier);}
         Rows.Add(new Charge {Id=id,At=at,Thread=thread,Turn=turn,Provider=First(provider,thread==Thread?Provider:""),

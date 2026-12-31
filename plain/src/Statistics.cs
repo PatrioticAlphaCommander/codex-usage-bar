@@ -24,6 +24,10 @@ sealed class LocalUsage {
     readonly Dictionary<string,string> settings=new Dictionary<string,string>(StringComparer.Ordinal);
     readonly HashSet<string> parents=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
     readonly LogLines lines=new LogLines();
+    // Only the scan worker owns these buffers. Reuse their storage across appends,
+    // without pinning deleted or replaced files through the previous merge.
+    Dictionary<string,Charge> unique=new Dictionary<string,Charge>(StringComparer.Ordinal);
+    readonly HashSet<string> conflicts=new HashSet<string>(StringComparer.Ordinal);
     long feedbackCursor;
     DateTimeOffset cutoff,discoverAt,tiersAt;
     TimeZoneInfo zone;
@@ -117,6 +121,8 @@ sealed class LocalUsage {
         if(day!=today || zone==null || !zone.Equals(local)) {
             day=today;zone=local;cutoff=Midnight(now,zone);
             files.Clear();settings.Clear();feedbackCursor=0;
+            unique=new Dictionary<string,Charge>(StringComparer.Ordinal);
+            conflicts.Clear();conflicts.TrimExcess();
             discoverAt=tiersAt=default(DateTimeOffset);
         }
         if(discover || now>=discoverAt) {Discover(now);changed=true;}
@@ -124,7 +130,8 @@ sealed class LocalUsage {
         Tiers(now);
         if(last==null || changed || now>=refreshAt) {
             refreshAt=DateTimeOffset.MaxValue;
-            last=Merge(now);changed=false;
+            try {last=Merge(now);changed=false;}
+            finally {unique.Clear();conflicts.Clear();}
         }
         return last;
     }
@@ -136,8 +143,6 @@ sealed class LocalUsage {
     }
     UsageSnapshot Merge(DateTimeOffset now) {
         var result=new UsageSnapshot{Day=day,Zone=zone.Id,Partial=discoveryError||compressed,Missing=missing};
-        var unique=new Dictionary<string,Charge>(StringComparer.Ordinal);
-        var conflicts=new HashSet<string>(StringComparer.Ordinal);
         var providers=new Dictionary<string,string>(StringComparer.Ordinal);
         LogFile focus=null;
         var turns=new Dictionary<string,LogFile>(StringComparer.Ordinal);

@@ -4,7 +4,7 @@ Windows Codex 桌面版的独立额度悬浮条，左边缘对齐顶部帮助菜
 
 [下载 Windows x64 便携包](https://github.com/PatrioticAlphaCommander/codex-usage-bar/releases/download/v1.0.10/codex-usage-bar-1.0.10-windows-x64.zip) · [版本说明](https://github.com/PatrioticAlphaCommander/codex-usage-bar/releases/tag/v1.0.10)
 
-**[额度简版 1.1.0](plain/README.md)** 用一个 EXE 显示账号额度、今日 Token、API 等效费用和本轮输入、输出均速，无需其他 HUD。右键可收成 184 × 28 的单行周额度。[直接下载 Windows x64 单文件版](https://github.com/PatrioticAlphaCommander/codex-usage-bar/releases/download/plain-v1.1.0/CodexPlainQuota.exe) · [含源码便携包](https://github.com/PatrioticAlphaCommander/codex-usage-bar/releases/download/plain-v1.1.0/codex-usage-bar-plain-1.1.0-windows-x64.zip)
+**[额度简版 1.1.1](plain/README.md)** 用一个 EXE 显示账号额度、今日 Token、API 等效费用和本轮输入、输出均速，无需其他 HUD。右键可收成 184 × 28 的单行周额度。[直接下载 Windows x64 单文件版](https://github.com/PatrioticAlphaCommander/codex-usage-bar/releases/download/plain-v1.1.1/CodexPlainQuota.exe) · [含源码便携包](https://github.com/PatrioticAlphaCommander/codex-usage-bar/releases/download/plain-v1.1.1/codex-usage-bar-plain-1.1.1-windows-x64.zip)
 
 ![额度条演示，全部为虚构数据](docs/assets/preview.png)
 

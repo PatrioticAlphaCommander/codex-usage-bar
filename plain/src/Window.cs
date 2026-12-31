@@ -8,7 +8,7 @@ using System.Windows.Forms;
 
 namespace CodexUsageBar {
 static class Program {
-    internal const string Version="1.1.0";
+    internal const string Version="1.1.1";
     internal static readonly string Root=AppDomain.CurrentDomain.BaseDirectory;
     internal static readonly string Home=Environment.GetEnvironmentVariable("CODEX_HOME")??
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),".codex");

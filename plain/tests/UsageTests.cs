@@ -91,6 +91,30 @@ static class UsageTests {
         s=Scan(ledger);Assert(!s.Partial && s.Today.Total==1423,"file truncation");
         Assert(ledger.Scan(Now.AddDays(1),TimeZoneInfo.Utc,true).Today.Total==0,"local day rollover");
     }
+    static void Overnight(string root) {
+        string dir=Path.Combine(root,"sessions");Directory.CreateDirectory(dir);
+        string file=Path.Combine(dir,"long.jsonl");
+        var log=new LogFile(file,Now.AddHours(-12),null);
+        var text=new StringBuilder(Session("main"));
+        for(int i=0;i<300;i++) {
+            string turn="old-"+i;
+            text.Append(Start(turn,-50000+i)).Append(Response("r"+i,-50000+i,Tokens(100,10),turn:turn));
+        }
+        text.Append(Start("night",-43230)).Append(Response("night1",-43210,Tokens(100,10),turn:"night"))
+            .Append(Response("night2",-43190,Tokens(200,20),turn:"night"));
+        File.WriteAllText(file,text.ToString(),Utf8);
+        foreach(string line in File.ReadLines(file))log.Accept(line);
+        Assert(log.Rows.Count==2 && log.Turns.Count==301,"bounded history keeps only the overnight turn");
+        var ledger=new LocalUsage(root);
+        var s=Scan(ledger);
+        Assert(s.Today.Total==220 && s.Turn.Total==330 && s.Steps==2,"midnight splits billing, not the turn");
+        string next=Start("next",-15)+Response("new",-12,Tokens(50,5),turn:"next");
+        File.AppendAllText(file,next,Utf8);
+        foreach(string line in next.Split(new[]{'\n'},StringSplitOptions.RemoveEmptyEntries))log.Accept(line);
+        Assert(log.Rows.Count==2 && log.Rows.All(r=>r.At>=log.Cutoff),"release overnight history on next start");
+        s=Scan(ledger);
+        Assert(s.Today.Total==275 && s.Turn.Total==55 && s.Steps==1 && !s.Partial,"same-day charges survive turn change");
+    }
     static void Legacy(string root) {
         string sessions=Path.Combine(root,"sessions");Directory.CreateDirectory(sessions);
         var ledger=new LocalUsage(root);
@@ -112,7 +136,7 @@ static class UsageTests {
     internal static void Run() {
         string root=Path.Combine(Program.Root,"samples-"+Guid.NewGuid().ToString("N"));
         try {
-            Prices(); Modern(Path.Combine(root,"new")); Legacy(Path.Combine(root,"old"));
+            Prices(); Modern(Path.Combine(root,"new")); Legacy(Path.Combine(root,"old")); Overnight(Path.Combine(root,"night"));
             Console.WriteLine("PASS: {0} independent usage checks",passed);
         } finally {
             if(Directory.Exists(root))Directory.Delete(root,true);

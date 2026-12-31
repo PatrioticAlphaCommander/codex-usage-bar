@@ -1,10 +1,12 @@
-# Codex 额度简版 1.1.0
+# Codex 额度简版 1.1.1
 
-[直接下载 Windows x64 单文件版](https://github.com/PatrioticAlphaCommander/codex-usage-bar/releases/download/plain-v1.1.0/CodexPlainQuota.exe) · [便携包，含源码和测试](https://github.com/PatrioticAlphaCommander/codex-usage-bar/releases/download/plain-v1.1.0/codex-usage-bar-plain-1.1.0-windows-x64.zip)
+[直接下载 Windows x64 单文件版](https://github.com/PatrioticAlphaCommander/codex-usage-bar/releases/download/plain-v1.1.1/CodexPlainQuota.exe) · [便携包，含源码和测试](https://github.com/PatrioticAlphaCommander/codex-usage-bar/releases/download/plain-v1.1.1/codex-usage-bar-plain-1.1.1-windows-x64.zip)
 
 只需要一个 EXE。先打开 Codex 桌面版，再双击 `CodexPlainQuota.exe`，切回 Codex 即可看到今日 Token、API 等效费用和输入、输出均速。便携包里的 `bin\Codex额度简版.exe` 是同一个程序。无需安装其他 HUD、额度条、插件、Git 或 Python。
 
 ![使用虚构数据绘制的默认视图、单行周额度和展开视图](preview.png)
+
+1.1.1 降低了多日长会话的内存占用。跨午夜的轮次继续按完整轮次计算均速，今日用量仍从本地零点起算。进入下一轮时释放上一轮中属于昨天及更早日期的响应明细。
 
 ## 使用
 
